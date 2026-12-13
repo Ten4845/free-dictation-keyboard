@@ -1,0 +1,60 @@
+# iOS ビルド（GitHub Actions の無料 macOS ランナー）。
+# Macを持っていなくても、ここでビルドできる。公開リポジトリなら
+# macOS ランナーは無料。署名なしの .ipa を作り、Artifacts に置く。
+# App Store 配布はしない。AltStore / Sideloadly で入れるための .ipa。
+name: ios-build
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - "project.yml"
+      - "Sources/**"
+      - ".github/workflows/ios-build.yml"
+
+jobs:
+  build-ios:
+    runs-on: macos-15
+    timeout-minutes: 60
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Select Xcode
+        run: |
+          ls /Applications | grep -i xcode || true
+          sudo xcode-select -s /Applications/Xcode_16.app/Contents/Developer || sudo xcode-select -s /Applications/Xcode.app/Contents/Developer
+          xcodebuild -version
+
+      - name: Install XcodeGen
+        run: brew install xcodegen
+
+      - name: Generate Xcode project
+        run: xcodegen generate
+
+      - name: Build unsigned IPA
+        run: |
+          set -euo pipefail
+          xcodebuild \
+            -project FreeDictation.xcodeproj \
+            -scheme FreeDictationApp \
+            -sdk iphoneos \
+            -configuration Release \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGN_IDENTITY="" \
+            CODE_SIGNING_REQUIRED=NO \
+            build
+          APP_PATH=$(find ~/Library/Developer/Xcode/DerivedData -name "FreeDictationApp.app" -type d | head -n 1)
+          echo "APP_PATH=$APP_PATH"
+          test -n "$APP_PATH"
+          mkdir -p Payload
+          cp -R "$APP_PATH" Payload/
+          zip -r FreeDictation-unsigned.ipa Payload
+          ls -lh FreeDictation-unsigned.ipa
+
+      - name: Upload unsigned IPA
+        uses: actions/upload-artifact@v4
+        with:
+          name: unsigned-ipa
+          path: FreeDictation-unsigned.ipa
+          if-no-files-found: error

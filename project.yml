@@ -1,0 +1,93 @@
+# XcodeGen 用プロジェクト定義。
+# .pbxproj を直接編集しない。このファイルを編集して `xcodegen generate` する。
+# ビルドは GitHub Actions の無料 macOS ランナーで行う（.github/workflows/ios-build.yml）。
+#
+# Bundle ID / App Group ID は仮の値。自分のものに変える場所:
+#   - 下の bundleIdPrefix / 各ターゲットの bundleId
+#   - Sources/Shared/Dictionary.swift の appGroupID
+#   - FreeDictationApp.entitlements / FreeDictationKeyboard.entitlements
+#   - README.md の「Bundle ID を変える」節
+# 3か所を同じ値にしないと、コンテナアプリとキーボードで設定・辞書が共有されない。
+name: FreeDictation
+options:
+  bundleIdPrefix: com.example.freedictation
+  deploymentTarget:
+    iOS: "18.3"
+  xcodeVersion: "16.0"
+  createIntermediateGroups: true
+
+settings:
+  base:
+    SWIFT_VERSION: "5.0"
+    IPHONEOS_DEPLOYMENT_TARGET: "18.3"
+    TARGETED_DEVICE_FAMILY: "1,2"
+    CODE_SIGN_STYLE: Automatic
+    DEVELOPMENT_TEAM: ""
+  configs:
+    Debug:
+      DEBUG_INFORMATION_FORMAT: dwarf
+    Release:
+      DEBUG_INFORMATION_FORMAT: dwarf-with-dsym
+
+targets:
+  FreeDictationApp:
+    type: application
+    platform: iOS
+    bundleId: com.example.freedictation
+    sources:
+      - Sources/App
+      - Sources/Shared
+    entitlements:
+      path: FreeDictationApp.entitlements
+    info:
+      path: Sources/App/Info.plist
+      properties:
+        CFBundleDisplayName: 無料音声入力
+        CFBundleShortVersionString: "1.0.0"
+        CFBundleVersion: "1"
+        UILaunchStoryboardName: ""
+        UIApplicationSceneManifest:
+          UIApplicationSupportsMultipleScenes: false
+        NSMicrophoneUsageDescription: 音声入力のためマイクを使います。音声は Groq（キーを入れた場合）または Apple の音声認識に送られます。
+        NSSpeechRecognitionUsageDescription: 音声入力のため音声認識を使います。
+        UIRequiredDeviceCapabilities:
+          - arm64
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.example.freedictation
+        INFOPLIST_FILE: Sources/App/Info.plist
+        CODE_SIGN_ENTITLEMENTS: FreeDictationApp.entitlements
+    dependencies:
+      - target: FreeDictationKeyboard
+        embed: true
+
+  FreeDictationKeyboard:
+    type: app-extension
+    platform: iOS
+    bundleId: com.example.freedictation.keyboard
+    sources:
+      - Sources/Keyboard
+      - Sources/Shared
+    entitlements:
+      path: FreeDictationKeyboard.entitlements
+    info:
+      path: Sources/Keyboard/Info.plist
+      properties:
+        CFBundleDisplayName: 無料音声入力
+        CFBundleShortVersionString: "1.0.0"
+        CFBundleVersion: "1"
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.keyboard-service
+          NSExtensionPrincipalClass: KeyboardViewController
+          NSExtensionAttributes:
+            IsASCIICapable: false
+            PrefersRightToLeft: false
+            PrimaryLanguage: ja-JP
+            RequestsOpenAccess: true
+        NSMicrophoneUsageDescription: 音声入力のためマイクを使います。
+        NSSpeechRecognitionUsageDescription: 音声入力のため音声認識を使います。
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.example.freedictation.keyboard
+        INFOPLIST_FILE: Sources/Keyboard/Info.plist
+        CODE_SIGN_ENTITLEMENTS: FreeDictationKeyboard.entitlements
